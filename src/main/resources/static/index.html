@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Rx Validator</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; background: #f8fafc; }
+        .card { background: #fff; padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        input { width: 100px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+        .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+        button { padding: 10px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .primary { background: #2563eb; color: #fff; }
+        .secondary { background: #e2e8f0; color: #1e293b; }
+        .box { margin-top: 18px; padding: 14px; border-radius: 8px; display: none; }
+        .ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>Eyeglass Prescription Validator</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>Eye</th>
+            <th>SPH (-20 to +20)</th>
+            <th>CYL (-10 to +10)</th>
+            <th>Axis (1 to 180)</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td><strong>Right (OD)</strong></td>
+            <td><input id="odSph" placeholder="-2.25"></td>
+            <td><input id="odCyl" placeholder="-0.75"></td>
+            <td><input id="odAxis" placeholder="90"></td>
+        </tr>
+        <tr>
+            <td><strong>Left (OS)</strong></td>
+            <td><input id="osSph" placeholder="+1.50"></td>
+            <td><input id="osCyl" placeholder="0.00"></td>
+            <td><input id="osAxis" placeholder=""></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div class="btns">
+        <button class="primary" onclick="checkRx()">Validate</button>
+        <button class="secondary" onclick="fillValid()">Valid Preset</button>
+        <button class="secondary" onclick="fillBad()">Bad Preset</button>
+        <button class="secondary" onclick="clearAll()">Empty</button>
+    </div>
+
+    <div id="out" class="box"></div>
+</div>
+
+<script>
+    const val = id => {
+        const v = document.getElementById(id).value.trim();
+        if (v === '') return null;
+        return isNaN(Number(v)) ? v : Number(v);
+    };
+
+    function fillValid() {
+        odSph.value = '-2.25'; odCyl.value = '-0.75'; odAxis.value = '95';
+        osSph.value = '+1.50'; osCyl.value = ''; osAxis.value = '';
+    }
+
+    function fillBad() {
+        odSph.value = '-2.13'; odCyl.value = '-1.25'; odAxis.value = '';
+        osSph.value = '25.00'; osCyl.value = '0.00'; osAxis.value = '195';
+    }
+
+    function clearAll() {
+        ['odSph','odCyl','odAxis','osSph','osCyl','osAxis'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    async function checkRx() {
+        const body = {
+            rightEye: { sph: val('odSph'), cyl: val('odCyl'), axis: val('odAxis') },
+            leftEye:  { sph: val('osSph'), cyl: val('osCyl'), axis: val('osAxis') }
+        };
+        const res = await fetch('/api/rx/validate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        const out = document.getElementById('out');
+        out.style.display = 'block';
+        if (data.valid) {
+            out.className = 'box ok';
+            out.innerHTML = `<strong>Valid:</strong> ${data.message}`;
+        } else {
+            out.className = 'box err';
+            out.innerHTML = `<strong>Rejected:</strong><ul>` +
+                data.errors.map(e => `<li><b>${e.field}</b> (${e.rejectedValue}): ${e.reason}</li>`).join('') +
+                `</ul>`;
+        }
+    }
+</script>
+</body>
+</html>
